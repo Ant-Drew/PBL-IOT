@@ -73,6 +73,7 @@ void logEvent(const char* eventName, const String& uid = ""){
   logFile.print(",");
   logFile.println(uid);
   logFile.close();
+
 }
 
 // event logging: check ins 
@@ -89,6 +90,24 @@ void logCheckOut(const String& uid){
 void logHelpRequest(){
   logEvent("HELP_REQUEST");
 }
+
+void handleData(){
+  // Create a JSON document to hold the data
+  JsonDocument doc;
+
+  bool occupied = (statusByte & MASK_OCCUPIED) != 0;
+  doc["room_status"] = occupied ? "OCCUPIED" : "FREE";
+  doc["avg_temp"] = avgTemp;
+  doc["fan_level"] = fanDuty;
+  doc["status_byte"] = statusByte;
+
+  // Serialize the JSON document to a string
+  String jsonString;
+  serializeJson(doc, jsonString);
+
+}
+  
+
 
 void setup(){
   Serial.begin(115200);
