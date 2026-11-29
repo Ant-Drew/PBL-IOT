@@ -62,7 +62,7 @@ void setInactiveCS() {
 }
 
 //initialize the SD card and create a log file if it doesn't exist
-void initSDCard() {
+void startSDCard() {
   setInactiveCS();
 
   if (SD.begin(SD_CS)) {
@@ -127,6 +127,22 @@ void logHelpRequest(){
 
 }
 
+//initialize wifi AP and /data page
+void setupWiFiAndServer() {
+
+  // Wi-Fi Access Point setup
+  WiFi.softAP(ssid, password);
+  Serial.print("Wi-Fi Access Point IP: ");
+  Serial.println(WiFi.softAPIP());
+
+  // Web server setup
+  server.on("/data", handleData);
+  server.begin();
+  Serial.println("Web server started");
+
+}
+
+// handle /data requests and return JSON data
 void handleData(){
   // Create a JSON document to hold the data
   JsonDocument doc;
@@ -146,27 +162,11 @@ void handleData(){
 
 void setup(){
   Serial.begin(115200);
-
-  setInactiveCS();
-  SPI.begin();
   
-  if (SD.begin(SD_CS)) {
-    Serial.println("SD card initialized.");
-    sdCardInitialized = true;
-  } 
-    else {
-      Serial.println("SD card initialization failed!");
-    }
-
-  // Wi-Fi Access Point setup
-  WiFi.softAP(ssid, password);
-  Serial.print("Wi-Fi Access Point IP: ");
-  Serial.println(WiFi.softAPIP());
-
-  // Web server setup
-  server.on("/data", handleData);
-  server.begin();
-  Serial.println("Web server started");
+  SPI.begin(); // Initialize SPI bus for SD card, RFID, and OLED
+  startSDCard(); // Initialize SD card for logging
+  
+  setupWiFiAndServer(); //wifi and webserver setup
 
  }
 
