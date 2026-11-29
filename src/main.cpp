@@ -34,35 +34,68 @@
 #define MASK_TOO_HOT   0b00000010
 #define MASK_HELP      0b00000100
 
-// Wi-Fi ssid and password and WebServer object
+// Wi-Fi ssid and password
 const char* ssid = "IOT-PBL-AC";
 const char* password = "password123";
+
+// WebServer object
 WebServer server(80);
 
 // SD configuration
-const char* LOG_FILE = "/log.csv"; 
+const char* LOG_FILE = "/log.csv"; // log file on SD card
 bool sdCardInitialized = false; // before SD card is initialized (card is not ready yet)
 
-// Global variables
-int sensorValue = 0; // potentiometer value
-
-unsigned long currentTime = 0; // current time in seconds
-
+// Room state variables
 byte statusByte = 0b00000000; // status byte to keep track of the room's state
 
 float avgTemp = 0.0; // average temperature
 int fanDuty = 0; // fan duty cycle
 
-void logEvent(const char* event, const String& uid = ""){
+// event logging 
+void logEvent(const char* eventName, const String& uid = ""){
+
   unsigned long timestamp = millis() / 1000; // current time in seconds
+  
+  if (!sdCardInitialized) {
+    Serial.println("SD card initialization failed!");
+    return;
+  }
+
   File logFile = SD.open(LOG_FILE, FILE_WRITE);
-  if (logFile) {
+    if (!logFile) {
+      Serial.println("Failed to open log file!");
+      return;
+    }
+
+  logFile.print(timestamp);
+  logFile.print(",");
+  logFile.print(eventName);
+  logFile.print(",");
+  logFile.println(uid);
+  logFile.close();
+}
+
+// event logging: check ins 
+void logCheckIn(const String& uid){
+  logEvent("CHECK_IN", uid);
+}
+
+// event logging: check outs
+void logCheckOut(const String& uid){
+  logEvent("CHECK_OUT", uid);
+}
+
+// event logging: help requests
+void logHelpRequest(){
+  logEvent("HELP_REQUEST");
 }
 
 void setup(){
+  Serial.begin(115200);
 
  }
 
+// webserver loop code
 void loop(){
 
   // Handles client requests
