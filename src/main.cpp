@@ -33,106 +33,106 @@
 
 
 // Global vriables  
-byte statusByte = 0b00000000;
-byte lastStatus = 0b11111111; 
+byte statusByte = 0b00000000; // the one byte holding the whole system state, all bits start at 0
+byte lastStatus = 0b11111111; // starts different from statusByte so the first print happens at startup 
 
 //========== From Lab 6 ===========
-Adafruit_BMP280 bmp;
+Adafruit_BMP280 bmp; // object that talks to the BMP280 temperature sensor over I2C
 
 //=====From Lab 8 ======
-Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RESET, OLED_CS);
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RESET, OLED_CS); // OLED object using the SPI bus; DC/RESET/CS are its own pins
 
 
 //======== From Lab 9 ===============  
-MFRC522 rfid(RFID_SS, RFID_RST);                     
-String authorizedUIDs[] = {"85 EF 2C 06"};
-int numAuthorized = 1;
-String lastUID = "";
-unsigned long lastScanTime = 0;
-unsigned long buzzerStart = 0;                
-unsigned long buzzerTime = 0;
+MFRC522 rfid(RFID_SS, RFID_RST);  // RFID reader object; SS = chip select, RST = reset pin                   
+String authorizedUIDs[] = {"85 EF 2C 06"}; // list of allowed card UIDs written as text
+int numAuthorized = 1; // how many UIDs are in the list above
+String lastUID = ""; // the last card read, used to ignore repeat scans
+unsigned long lastScanTime = 0; // time the buzzer was turned on
+unsigned long buzzerStart = 0; // how long it must stay on
+unsigned long buzzerTime = 0; // true while the buzzer is sounding
 bool buzzerOn = false;
 
 //======From lab 10 ===========================
-const unsigned long BLINK_TIME = 150;
-unsigned long lastBlink = 0;
-int blinkToggles = 0;
-bool redState = false;
-volatile bool helpFlag = false;
-volatile unsigned long lastInterruptHelp = 0;
+const unsigned long BLINK_TIME = 150; // time between red LED toggles; const is there so it never changes
+unsigned long lastBlink = 0; // time of the last red LED toggle
+int blinkToggles = 0; // how many on or off changes are still to do
+bool redState = false; // current state of the red LED
+volatile bool helpFlag = false; // volatile = changed inside the interrupt, so the compiler must always re-read it
+volatile unsigned long lastInterruptHelp = 0; // time of the last button press, used for debouncing
 
 
-const unsigned long SENSOR_TIME = 2000;              
-unsigned long lastSensor = 0;
-const unsigned long DISPLAY_TIME = 250;
-unsigned long lastDisplay = 0;
+const unsigned long SENSOR_TIME = 2000; // read the temperature every 2000 ms       
+unsigned long lastSensor = 0; // time of the last temperature reading
+const unsigned long DISPLAY_TIME = 250; // refresh the OLED every 250 ms
+unsigned long lastDisplay = 0; // time of the last OLED refresh
 
 //======== From lab 11 ============
 
-const int NUM_SAMPLES = 10;                          
-float temps[NUM_SAMPLES];
-int sampleIndex = 0;
-int sampleCount = 0;
-float avgTemp = 0.0;
+const int NUM_SAMPLES = 10;   // size of the temperature array (last 10 readings)                        
+float temps[NUM_SAMPLES]; // array that stores the readings
+int sampleIndex = 0; // next slot to write in the array
+int sampleCount = 0;// how many slots hold real readings (0 to 10) 
+float avgTemp = 0.0; // average of the stored readings
 
-float setPoint = 24.0;
+float setPoint = 24.0; // target temperature, changed by the potentiometer
 
 //==== from lab 12 & 2 ======= 
 
-const unsigned long POT_TIME = 100;
-unsigned long lastPot = 0;
+const unsigned long POT_TIME = 100; // read the potentiometer every 100 ms
+unsigned long lastPot = 0; // tim of the last potentiometer read
 
-const int PWM_FREQ = 5000;
-const int PWM_RES = 8;
-const int FAN_MIN_DUTY = 90; 
+const int PWM_FREQ = 5000; // PWM speed: 5000 pulses per second
+const int PWM_RES = 8; // 8-bit PWM (so duty goes from 0 to 255)
+const int FAN_MIN_DUTY = 90; // lowest duty used, so the fan can start "turning"
 
 
 // functions 
 
 // ============ From Lab 2 ============== 
-void printBinary8(byte value)
+void printBinary8(byte value) // prints a byte as 8 binary digits, with leading zeros
 {
-  for (int i = 7; i >= 0; i--)
+  for (int i = 7; i >= 0; i--)  // goes from bit 7 (from left) down to bit 0 (to right)
   {
-    Serial.print((value >> i) & 1);
+    Serial.print((value >> i) & 1); // shift bit i to the right end, then & 1 keeps only that bit (0 or 1)
   }
 }
 
-void checkStatusChange()
+void checkStatusChange() // prints the status byte only when it changed
 {
-  if (statusByte != lastStatus)
+  if (statusByte != lastStatus) // is it different from the last printed value?
   {
-    lastStatus = statusByte;
+    lastStatus = statusByte; // if so remember it so we don't print again
     Serial.print("Status: ");
-    printBinary8(statusByte);
-    Serial.println();
+    printBinary8(statusByte); // print the byte in binary
+    Serial.println(); // end the line
   }
 } 
 
 //============== From Lab 6 & 8 =====
 
-void updateDisplay()
+void updateDisplay() // "draws" everything on the OLED
 {
-  display.clearDisplay();
-  display.setTextColor(SSD1306_WHITE);
+  display.clearDisplay(); // erase the screen buffer (nothing shows until display.display())
+  display.setTextColor(SSD1306_WHITE); // OLED is one colour: white pixels on black
 
-  display.setTextSize(2);
-  display.setCursor(0, 0);
-  if ((statusByte & MASK_OCCUPIED) != 0)
+  display.setTextSize(2);  // big text fo the room status
+  display.setCursor(0, 0); // text starts at the top-left corner (x, y  pixels) 
+  if ((statusByte & MASK_OCCUPIED) != 0) // & keeps only bit 0; not 0 means the bit is set
   {
-    display.println("OCCUPIED");
+    display.println("OCCUPIED"); 
   }
   else
   {
     display.println("FREE");
   }
 
-  display.setTextSize(1);
-  display.setCursor(0, 24);
+  display.setTextSize(1); // small text for the rest
+  display.setCursor(0, 24); // move down to y = 24
   display.print("Avg: ");
-  if (sampleCount > 0)
+  if (sampleCount > 0)  // only show a temperature whenwe have a reading
   {
-    display.print(avgTemp, 1);
+    display.print(avgTemp, 1); // the 1 = one digit after the decimal point
     display.println(" C");
   }
   else
@@ -140,14 +140,14 @@ void updateDisplay()
     display.println("--");
   }
   display.print("Set: ");
-  display.print(setPoint, 1);
+  display.print(setPoint, 1); // set point with one decimal
   display.println(" C");
 
-  if ((statusByte & MASK_HELP) != 0)
+  if ((statusByte & MASK_HELP) != 0) // test bit 2 
   {
     display.println("HELP REQUESTED");
   }
-  else if ((statusByte & MASK_TOO_HOT) != 0)
+  else if ((statusByte & MASK_TOO_HOT) != 0) // test bit 1
   {
     display.println("Fan ON (too hot)");
   }
@@ -155,7 +155,7 @@ void updateDisplay()
   {
     display.println("Fan off");
   }
-  display.display();
+  display.display(); // send the buffer to the screen so it becomes visible
 }
 
 
@@ -163,89 +163,90 @@ void updateDisplay()
 
 
 //======== from lab 9 ============================ 
-String getUID()
+String getUID() // turns the card's UID bytes into text like "85 EF 2C 06"
 {
-  String uid = "";
-  for (byte i = 0; i < rfid.uid.size; i++)
+  String uid = ""; // start with empty text
+  for (byte i = 0; i < rfid.uid.size; i++) // go through every byte of the UID
   {
-    if (rfid.uid.uidByte[i] < 0x10)
+    if (rfid.uid.uidByte[i] < 0x10) // below 0x10 = only one hex digit
     {
-      uid += "0";
+      uid += "0"; // += adds to the end; add a 0 so every byte has 2 digits
     }
-    uid += String(rfid.uid.uidByte[i], HEX);
-    if (i < rfid.uid.size - 1)
+    uid += String(rfid.uid.uidByte[i], HEX); // convert the byte to text in hexadecimal and add it
+    if (i < rfid.uid.size - 1) // not the last byte? 
     {
-      uid += " ";
+      uid += " "; // add a space between bytes
     }
   }
-  uid.toUpperCase();
-  return uid;
+  uid.toUpperCase(); // "ef" becomes "EF" so it matches the list
+  return uid; // give the text back to the caller
 }
 
-bool isAuthorized(String uid)
+bool isAuthorized(String uid) // happnes if the UID is in the authorized list
 {
   for (int i = 0; i < numAuthorized; i++)
   {
-    if (uid == authorizedUIDs[i])
+    if (uid == authorizedUIDs[i]) // sees each allowed UID
     {
-      return true;
+      return true; // found it, stop right away
     }
   }
-  return false;
+  return false;  // checked all, no match
 }
 
-void startBuzzer(unsigned long duration)
+void startBuzzer(unsigned long duration) // turns the buzzer on and starts its timer
 {
   digitalWrite(BUZZER, HIGH);
-  buzzerStart = millis();
-  buzzerTime = duration;
-  buzzerOn = true;
+  buzzerStart = millis(); // save the time now ( since power on)
+  buzzerTime = duration; // remember how long it must stay on
+  buzzerOn = true; // loop() will turn it off later, no delay() needed
 }
 
-void startRedFlash()
+void startRedFlash() // beginsthe 3 flashes of the red LED
 {
-  redState = true;
-  digitalWrite(RED_LED, HIGH);
-  lastBlink = millis();
-  blinkToggles = 5;
+  redState = true; // LED is now on
+  digitalWrite(RED_LED, HIGH); // first flash
+  lastBlink = millis(); // start the timing for the next toggle
+  blinkToggles = 5;  // 5 more toggles: off, on, off, on, off (3 flashes total)
 }
 
 void onAccessGranted()
 {
   Serial.println("ACCESS GRANTED");
-  statusByte ^= MASK_OCCUPIED;
-  statusByte &= ~MASK_HELP;
+  statusByte ^= MASK_OCCUPIED; // ^= (XOR) flips bit 0: Free <-> Occupied
+  statusByte &= ~MASK_HELP; // ~ inverts the mask, &= then clears only bit 2 (help)
 }
 void onAccessDenied()
 {
   Serial.println("ACCESS DENIED");
-  startRedFlash();
-  startBuzzer(1000);
+  startRedFlash(); // flash the red LED
+  startBuzzer(1000); // buzzer on for 1000 ms
 }
 
 
 //=======From lab 10 ==========================
-void IRAM_ATTR helpButton_ISR()
+void IRAM_ATTR helpButton_ISR() // interrupt routine: runs by itself when the button is pressed; IRAM_ATTR = stored in fast memory
+
 {
-  if (millis() - lastInterruptHelp > 200)
+  if (millis() - lastInterruptHelp > 200) //ignore buttom presses closer than 200 ms (button bounce)
   {
-    lastInterruptHelp = millis();
-    helpFlag = true;
+    lastInterruptHelp = millis(); // remember when last press happened
+    helpFlag = true; // just raise a flag; loop() does the work
   }
 }
 
 void onCardScanned(String uid)
 {
-  if (uid == lastUID && millis() - lastScanTime < 2000)
+  if (uid == lastUID && millis() - lastScanTime < 2000) // was the same card scanned less than 2 s ago?
   {
     Serial.println("Repeat ignored");
-    return;
+    return; // leave the function without doing anything
   }
-  lastUID = uid;
-  lastScanTime = millis();
+  lastUID = uid; // remember this card
+  lastScanTime = millis(); // and when it was scanned
   Serial.print("Card UID: ");
   Serial.println(uid);
-  if (isAuthorized(uid) == true)
+  if (isAuthorized(uid) == true) // is the card in the list?
   {
     onAccessGranted();
   }
@@ -258,45 +259,45 @@ void onCardScanned(String uid)
 void onHelpPressed()
 {
   Serial.println("HELP requested");
-  statusByte |= MASK_HELP;
-  startBuzzer(1000);
+  statusByte |= MASK_HELP; // |= (OR) sets bit 2 without touching the other bits
+  startBuzzer(1000); // buzzer on for 1000 ms
 }
 
 //======= From lab 11 ====== 
 
-float getAverage()
+float getAverage() // average of the stored readings
 {
-  float sum = 0;
-  for (int i = 0; i < sampleCount; i++)
+  float sum = 0; // running total
+  for (int i = 0; i < sampleCount; i++) // only the slots that hold real readings
   {
-    sum = sum + temps[i];
+    sum = sum + temps[i]; // add each reading to the total
   }
-  return sum / sampleCount;
+  return sum / sampleCount; // total divided by the number of readings
 }
 
 void readSetPoint()
 {
-  int potValue = analogRead(POT_PIN);
-  setPoint = map(potValue, 0, 4095, 180, 320) / 10.0;
+  int potValue = analogRead(POT_PIN); // read the potentiometer: 0 to 4095
+  setPoint = map(potValue, 0, 4095, 180, 320) / 10.0; // map() rescales 0-4095 to 180-320, /10.0 gives 18.0 - 32.0 C
 }
 
 void updateFan()
 {
-  int duty = 0;
-  if ((statusByte & MASK_TOO_HOT) != 0)
+  int duty = 0; // 0 = fan off
+  if ((statusByte & MASK_TOO_HOT) != 0) // only run the fan if the too-hot bit is set
   {
     int over = (int)((avgTemp - setPoint) * 10);
     if (over > 50)
     {
-      over = 50;
+      over = 50; // limit to 5.0 C above the set point
     }
     if (over < 0)
     {
-      over = 0;
+      over = 0; // never negative
     }
-    duty = map(over, 0, 50, FAN_MIN_DUTY, 255);
+    duty = map(over, 0, 50, FAN_MIN_DUTY, 255); // rescales 0-50 to 90-255, the hotter, the higher the duty
   }
-  ledcWrite(FAN_PIN, duty);
+  ledcWrite(FAN_PIN, duty); // send the PWM duty (0-255) to the fan pin
 }
 
 //===== Other ========= 
