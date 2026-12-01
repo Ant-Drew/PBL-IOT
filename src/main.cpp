@@ -34,7 +34,7 @@
 #define MASK_TOO_HOT   0b00000010
 #define MASK_HELP      0b00000100
 
-// Wi-Fi ssid and password
+// Wi-Fi ssid and password 
 const char* ssid = "IOT-PBL-AC";
 const char* password = "password123";
 
@@ -147,10 +147,10 @@ void handleData(){
   // Create a JSON document to hold the data
   JsonDocument doc;
 
-  bool occupied = (statusByte & MASK_OCCUPIED) != 0;
-  doc["room_status"] = occupied ? "OCCUPIED" : "FREE";
-  doc["avg_temp"] = avgTemp;
-  doc["fan_level"] = fanDuty;
+  bool occupied = (statusByte & MASK_OCCUPIED) != 0; //to test if the room is occupied
+  doc["room_status"] = occupied ? "OCCUPIED" : "FREE"; //document room status
+  doc["avg_temp"] = avgTemp; //document the temp
+  doc["fan_level"] = fanDuty; //document fan level
   doc["status_byte"] = statusByte;
 
   // Serialize the JSON document to a string
