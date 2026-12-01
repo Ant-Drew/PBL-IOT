@@ -302,23 +302,23 @@ void updateFan()
 
 //===== Other ========= 
 
-void storeSample(float t)
+void storeSample(float t) // saves a new reading, keeping only the last 10 samples
 {
-  temps[sampleIndex] = t;
-  sampleIndex++;
+  temps[sampleIndex] = t; // put the reading in the next slot 
+  sampleIndex++; // move to the next slot
   if (sampleIndex >= NUM_SAMPLES)
   {
     sampleIndex = 0;
   }
-  if (sampleCount < NUM_SAMPLES)
+  if (sampleCount < NUM_SAMPLES) // go back to slot 0 and overwrite the oldest
   {
-    sampleCount++;
+    sampleCount++; // count up to 10 (the number of valid readings)
   }
 }
 
-void updateOutputs()
+void updateOutputs() // updates the green LED, the too-hot bit and the fan
 {
-  if ((statusByte & MASK_OCCUPIED) != 0)
+  if ((statusByte & MASK_OCCUPIED) != 0) // green LED follows bit 0
   {
     digitalWrite(GREEN_LED, HIGH);
   }
@@ -326,16 +326,16 @@ void updateOutputs()
   {
     digitalWrite(GREEN_LED, LOW);
   }
-   if ((statusByte & MASK_OCCUPIED) != 0 && sampleCount > 0 && avgTemp > setPoint)
+   if ((statusByte & MASK_OCCUPIED) != 0 && sampleCount > 0 && avgTemp > setPoint) // it occupied AND have a reading AND warmer than set point
   {
-    statusByte |= MASK_TOO_HOT;
+    statusByte |= MASK_TOO_HOT; // set bit 1
   }
   else
   {
-    statusByte &= ~MASK_TOO_HOT;
+    statusByte &= ~MASK_TOO_HOT; // clear bit 1
   }
   
-  updateFan();
+  updateFan(); // set the fan speed for the new state
 
 }
 
@@ -353,20 +353,20 @@ void setup() {
   digitalWrite(RED_LED, LOW);
   digitalWrite(BUZZER, LOW);
  
-  attachInterrupt(digitalPinToInterrupt(HELP_BUTTON), helpButton_ISR, FALLING);// from lab 10
+  attachInterrupt(digitalPinToInterrupt(HELP_BUTTON), helpButton_ISR, FALLING);// from lab 10 - run helpButton_ISR when the pin goes HIGH -> LOW (when button pressed)
 
   //======== RFID code from lab 9 ======
-  SPI.begin();                          
-  rfid.PCD_Init();
-  rfid.PCD_DumpVersionToSerial();
+  SPI.begin(); // start the SPI bus                          
+  rfid.PCD_Init();   // initialize the RFID reader
+  rfid.PCD_DumpVersionToSerial(); // print the reader's firmware version on serial D
   
   // ====== Bmp code from lab 6&7 ======
-  Wire.begin();                 
-  if (bmp.begin(0x76))
+  Wire.begin(); // start the I2C bus (SDA 21, SCL 22)              
+  if (bmp.begin(0x76))    // try the sensor at I2C address 0x76
   {
     Serial.println("BMP280 Found at 0x76");
   }
-  else if (bmp.begin(0x77))
+  else if (bmp.begin(0x77)) // otherwise try the other comon address
   {
     Serial.println("BMP280 Found at 0x77");
   }
@@ -379,14 +379,14 @@ void setup() {
   display.begin(SSD1306_SWITCHCAPVCC);
   Serial.println("OLED Started");
 
-  lastSensor = millis() - SENSOR_TIME;
+  lastSensor = millis() - SENSOR_TIME; // pretend 2 s already passed, so the first reading happens right away
 
  //========== Lab 12 ============
 
-  analogReadResolution(12);       
-  analogSetAttenuation(ADC_11db);
-  ledcAttach(FAN_PIN, PWM_FREQ, PWM_RES);
-  ledcWrite(FAN_PIN, 0);
+  analogReadResolution(12); // ADC gives values 0 - 4095   
+  analogSetAttenuation(ADC_11db); // lets the ADC measure the full 0 - 3.3 V range
+  ledcAttach(FAN_PIN, PWM_FREQ, PWM_RES); // set up PWM on the fan pin: 5000 Hz, 8 bits 
+  ledcWrite(FAN_PIN, 0);   // fan off at start
 
 
 
@@ -397,41 +397,41 @@ void setup() {
 void loop() { 
 
  //======== From Lab 9 =======
-  if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true) //RFID
+  if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true) //RFID, a new card is near AND its UID was read successfully
   {
-    String uid = getUID();
-    onCardScanned(uid);
-    rfid.PICC_HaltA();
-    rfid.PCD_StopCrypto1();
+    String uid = getUID(); // UID as text
+    onCardScanned(uid); // decide what to do with it
+    rfid.PICC_HaltA();  // tells the card to stop the comunication (so it is not read again and again)
+    rfid.PCD_StopCrypto1(); // end the secure session with the card (encritpyion) 
   }
 
-  if (buzzerOn == true && millis() - buzzerStart >= buzzerTime) //Buzzer
+  if (buzzerOn == true && millis() - buzzerStart >= buzzerTime) //Buzzer, time passed
   {
     digitalWrite(BUZZER, LOW);
     buzzerOn = false;
   }
 
   //======= Frpm Lab 10 ======== 
-  if (helpFlag == true)
+  if (helpFlag == true)  // did the interrupt raise the flag?
   {
-    helpFlag = false;
+    helpFlag = false;  // lower it so we handle each press once
     onHelpPressed();
   }
 
   if (blinkToggles > 0 && millis() - lastBlink >= BLINK_TIME) //Red light flash
   {
-    lastBlink = millis();
-    redState = !redState;
-    digitalWrite(RED_LED, redState);
-    blinkToggles--;
+    lastBlink = millis(); // restart the 150 ms timer
+    redState = !redState; // ! flips true <-> false
+    digitalWrite(RED_LED, redState); // apply the new state to the LED
+    blinkToggles--; // one toggle done ("--" subtracts 1)
   }
 
   //========= Lab 6&10 =============
-  if (millis() - lastSensor >= SENSOR_TIME) // temp measurment time
+  if (millis() - lastSensor >= SENSOR_TIME) // temp measurment time, was it  2 s since the last reading?
   {
     lastSensor = millis();
-    storeSample(bmp.readTemperature());
-    avgTemp = getAverage();
+    storeSample(bmp.readTemperature()); // read the temperature in C and store it in the array
+    avgTemp = getAverage(); // recompute the average
   }
 
 
@@ -449,6 +449,6 @@ void loop() {
     readSetPoint();
   }  
 
-  updateOutputs();
-  checkStatusChange();
+  updateOutputs(); // update green LED, too-hot bit and fan every pass
+  checkStatusChange(); // print the status byte if it changed
 }
