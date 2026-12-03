@@ -116,7 +116,7 @@ void logEvent(const char* eventName, const String& uid = ""){
 
   unsigned long timestamp = millis() / 1000; // current time in seconds
 
-  File logFile = SD.open(LOG_FILE, FILE_WRITE);
+  File logFile = SD.open(LOG_FILE, FILE_APPEND);
     if (!logFile) { //log file could not be opened
       Serial.println("Failed to open log file!"); //add error message to serial monitor
       return;
